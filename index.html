@@ -74,6 +74,8 @@ button.go:disabled{opacity:.6;cursor:wait}
 .avatar{width:38px;height:38px;border-radius:50%;border:0;background:linear-gradient(135deg,#A31C1B,#6e1211);color:#fff;font:inherit;font-weight:600;cursor:pointer}
 .pmenu{position:absolute;right:0;top:46px;min-width:220px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;z-index:40;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .pmenu small{color:var(--mute);word-break:break-all}
+.gbtn{width:100%;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--chip);color:var(--mute);font:inherit;font-weight:600;opacity:.7;cursor:not-allowed}
+.or{text-align:center;color:var(--mute);font-size:13px;margin:10px 0 0}
 </style>
 </head>
 <body>
@@ -168,7 +170,7 @@ button.go:disabled{opacity:.6;cursor:wait}
 <h3 class="t">4. Limitation of liability</h3>
 <p>To the extent permitted by law, we are not responsible for any expense, delay, cancellation, loss, injury or other problem related to a trip that was planned using this page.</p>
 <h3 class="t">5. Your information and privacy</h3>
-<p>The details you enter in the form (such as destination, budget and number of days) are sent to an AI only to create your plan. They are not saved on our servers. Your recent plans and, if you create a profile, your name and email are kept only in your own browser so you can see your history, and you can delete them at any time from the History panel. Please do not enter ID numbers, card numbers, passwords or other personal information.</p>
+<p>The details you enter in the form (such as destination, budget and number of days) are sent to an AI only to create your plan. They are not saved on our servers. Your recent plans and, if you create a profile, your name, email and a hashed (scrambled) password are kept only in your own browser so you can see your history, and you can delete them at any time from the History panel. Please do not enter ID numbers, card numbers, passwords or other personal information.</p>
 <h3 class="t">6. Content and ownership</h3>
 <p>The design, name and content of this page belong to Journia. You may use and share the plans you generate for your own personal use.</p>
 <h3 class="t">7. Changes to these terms</h3>
@@ -231,14 +233,17 @@ button.go:disabled{opacity:.6;cursor:wait}
 <div class="authm hide" id="authm" role="dialog" aria-modal="true" aria-label="Sign up or log in">
 <div class="authb"></div>
 <div class="authc">
+<button class="ghost" id="aclose" type="button" aria-label="Close" style="position:absolute;top:12px;right:12px">✕</button>
 <h2>Continue with Journia</h2>
-<p class="sub" id="authsub">Create a profile to keep planning trips and save your history.</p>
+<p class="sub" id="authsub">Sign up to get your personalised trip plan.</p>
+<div id="gRow"><button class="gbtn" type="button" disabled>Continue with Google (coming soon)</button><p class="or">or sign up with email</p></div>
 <div class="tabs"><button class="tab" id="tabsu" type="button">Sign up</button><button class="tab" id="tablg" type="button">Log in</button></div>
 <div id="nameRow"><label for="aname">Name</label><input id="aname" autocomplete="name"></div>
 <div style="margin-top:10px"><label for="aemail">Email</label><input id="aemail" type="email" autocomplete="email"></div>
+<div style="margin-top:10px"><label for="apass">Password</label><input id="apass" type="password" autocomplete="current-password" placeholder="At least 6 characters"></div>
 <p class="err" id="aerr"></p>
 <button class="go" id="asubmit" type="button">Sign up</button>
-<p class="note">Demo profile: your name and email are saved only in this browser. No password is needed.</p>
+<p class="note">Demo profile: your details are saved only in this browser. Your password is stored only in scrambled (hashed) form.</p>
 </div>
 </div>
 <script>
@@ -292,7 +297,7 @@ $("histclear").onclick=function(){storeH([]);drawH()};
 $("histclose").onclick=function(){$("histCard").classList.add("hide")};
 $("dback").onclick=function(){$("histCard").classList.add("hide")};
 document.addEventListener("keydown",function(e){if(e.key==="Escape")$("histCard").classList.add("hide")});
-var me=null,used=false,mode="signup";
+var me=null,used=false,mode="signup",pendingGo=false;
 var UK="tpai_users",MK="tpai_me",XK="tpai_used";
 function hk(){return me?"tpai_history_"+me.email.toLowerCase():HK}
 function getUsers(){try{var a=JSON.parse(localStorage.getItem(UK)||"[]");return Array.isArray(a)?a:[]}catch(e){return[]}}
@@ -301,8 +306,10 @@ try{var m0=JSON.parse(localStorage.getItem(MK)||"null");if(m0&&m0.email)me=m0}ca
 try{used=localStorage.getItem(XK)==="1"}catch(e){}
 function markUsed(){used=true;try{localStorage.setItem(XK,"1")}catch(e){}}
 function mergeGuest(){try{var g=JSON.parse(localStorage.getItem(HK)||"[]");if(Array.isArray(g)&&g.length){var cur=loadH();storeH(g.concat(cur).slice(0,30));localStorage.removeItem(HK)}}catch(e){}}
-function setMe(u){me=u;try{localStorage.setItem(MK,JSON.stringify(u))}catch(e){}mergeGuest();renderAuth();drawH()}
+function setMe(u){me={name:u.name,email:u.email};try{localStorage.setItem(MK,JSON.stringify(me))}catch(e){}mergeGuest();renderAuth();drawH()}
 function logout(){me=null;try{localStorage.removeItem(MK)}catch(e){}renderAuth();drawH();$("histCard").classList.add("hide")}
+function rnd(){var a=new Uint8Array(16);crypto.getRandomValues(a);return Array.from(a).map(function(b){return b.toString(16).padStart(2,"0")}).join("")}
+async function hashPw(pw,salt){var enc=new TextEncoder();var k=await crypto.subtle.importKey("raw",enc.encode(pw),"PBKDF2",false,["deriveBits"]);var bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:enc.encode(salt),iterations:100000,hash:"SHA-256"},k,256);return Array.from(new Uint8Array(bits)).map(function(b){return b.toString(16).padStart(2,"0")}).join("")}
 function mk(tag,cls,txt){var n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n}
 function renderAuth(){var b=$("authBox");b.textContent="";
  if(me){var av=mk("button","avatar",(me.name||me.email).trim().charAt(0).toUpperCase());av.type="button";av.setAttribute("aria-label","Profile");
@@ -316,27 +323,44 @@ function renderAuth(){var b=$("authBox");b.textContent="";
  }else{var l=mk("button","ico","Log in");l.type="button";l.onclick=function(){showAuth("login")};
   var g=mk("button","ico pri","Sign up");g.type="button";g.onclick=function(){showAuth("signup")};
   b.appendChild(l);b.appendChild(g)}}
-function setMode(x){mode=x;$("tabsu").setAttribute("aria-pressed",x==="signup"?"true":"false");$("tablg").setAttribute("aria-pressed",x==="login"?"true":"false");
- $("nameRow").classList.toggle("hide",x==="login");$("asubmit").textContent=x==="signup"?"Sign up":"Log in";$("aerr").textContent=""}
+function setMode(x){mode=x;$("apass").autocomplete=x==="signup"?"new-password":"current-password";$("tabsu").setAttribute("aria-pressed",x==="signup"?"true":"false");$("tablg").setAttribute("aria-pressed",x==="login"?"true":"false");
+ $("nameRow").classList.toggle("hide",x==="login");$("gRow").classList.toggle("hide",x==="login");$("asubmit").textContent=x==="signup"?"Sign up":"Log in";$("aerr").textContent=""}
 function showAuth(x){setMode(x||"signup");$("authm").classList.remove("hide");try{$(x==="login"?"aemail":"aname").focus()}catch(e){}}
 $("tabsu").onclick=function(){setMode("signup")};
 $("tablg").onclick=function(){setMode("login")};
-$("asubmit").onclick=function(){var em=$("aemail").value.trim().toLowerCase(),nm=$("aname").value.trim(),er=$("aerr"),us=getUsers();
+function closeAuth(){$("authm").classList.add("hide");pendingGo=false}
+$("aclose").onclick=closeAuth;document.querySelector(".authb").onclick=closeAuth;
+$("asubmit").onclick=async function(){var em=$("aemail").value.trim().toLowerCase(),nm=$("aname").value.trim(),pw=$("apass").value,er=$("aerr"),us=getUsers();
+ er.textContent="";
  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){er.textContent="Please enter a valid email.";return}
- var ex=us.filter(function(u){return u.email===em})[0];
- if(mode==="signup"){if(!nm){er.textContent="Please enter your name.";return}
-  if(ex){er.textContent="This email already has a profile. Please log in.";return}
-  var u={name:nm,email:em};us.push(u);setUsers(us);setMe(u)}
- else{if(!ex){er.textContent="No profile found for this email. Please sign up.";return}setMe(ex)}
- $("authm").classList.add("hide");$("aname").value="";$("aemail").value=""};
+ if(mode==="signup"&&!nm){er.textContent="Please enter your name.";return}
+ if(mode==="signup"&&pw.length<6){er.textContent="Password must be at least 6 characters.";return}
+ if(mode==="login"&&!pw){er.textContent="Please enter your password.";return}
+ if(!(window.crypto&&crypto.subtle)){er.textContent="Sign in is not supported in this browser.";return}
+ var ex=us.filter(function(u){return u.email===em})[0],b=$("asubmit");b.disabled=true;
+ try{
+  if(mode==="signup"){
+   if(ex&&ex.hash){er.textContent="This email already has a profile. Please log in.";return}
+   var salt=rnd(),hh=await hashPw(pw,salt),u;
+   if(ex){ex.name=nm;ex.salt=salt;ex.hash=hh;u=ex}else{u={name:nm,email:em,salt:salt,hash:hh};us.push(u)}
+   setUsers(us);setMe(u)
+  }else{
+   if(!ex){er.textContent="No profile found for this email. Please sign up.";return}
+   if(!ex.hash){er.textContent="Please sign up once to set a password for this email.";return}
+   if((await hashPw(pw,ex.salt))!==ex.hash){er.textContent="Incorrect password.";return}
+   setMe(ex)
+  }
+ }catch(e){er.textContent="Something went wrong, try again.";return}finally{b.disabled=false}
+ $("authm").classList.add("hide");$("aname").value="";$("aemail").value="";$("apass").value="";
+ if(pendingGo){pendingGo=false;$("go").click()}};
 document.addEventListener("click",function(e){
  var t=e.target;if(!(t&&t.closest))return;
  var pm=$("pmenu");if(pm&&!t.closest("#authBox"))pm.classList.add("hide");
- if(used&&!me&&!t.closest("#authm")&&!t.closest("#authBox")&&!t.closest(".foot")){e.preventDefault();e.stopPropagation();showAuth("signup")}
 },true);
 renderAuth();
 $("go").onclick=async function(){
  var t=T[lang],to=$("to").value.trim();
+ if(!me&&to){pendingGo=true;showAuth("signup");return}
  if(!to){alert&&0;$("resCard").classList.remove("hide");$("out").innerHTML='<p class="err">'+esc(t.need)+'</p>';return}
  var st=Object.keys(picked).filter(function(k){return picked[k]}).join(", ")||"flexible";
  var brief="From: "+($("from").value.trim()||"not given")+"\nDestination: "+to+"\nDays: "+$("days").value+"\nBudget per person: INR "+$("budget").value+"\nTravellers: "+$("ppl").value+"\nWhen: "+($("month").value.trim()||"flexible")+"\nStyle: "+st+"\nSavings target: "+($("save").value?("INR "+$("save").value):"save as much as realistically possible")+"\nExtra notes: "+($("notes").value.trim()||"none");
